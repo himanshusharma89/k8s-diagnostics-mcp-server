@@ -10,7 +10,10 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: infracloud/k8s-diagnostics-mcp
+  IMAGE_NAME: ${{ github.repository }}
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -19,29 +22,30 @@ jobs:
     - uses: actions/checkout@v4
     
     - name: Set up Go
-      uses: actions/setup-go@v4
+      uses: actions/setup-go@v5
       with:
-        go-version: '1.21'
-    
-    - name: Cache Go modules
-      uses: actions/cache@v3
-      with:
-        path: ~/go/pkg/mod
-        key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-        restore-keys: |
-          ${{ runner.os }}-go-
+        go-version-file: go.mod
+        cache: true
     
     - name: Download dependencies
       run: go mod download
+
+    - name: Check formatting
+      run: |
+        unformatted=$(gofmt -l .)
+        if [ -n "$unformatted" ]; then
+          echo "$unformatted"
+          exit 1
+        fi
     
     - name: Run tests
-      run: go test -v ./...
+      run: go test -race -v ./...
     
     - name: Run go vet
       run: go vet ./...
     
     - name: Run golangci-lint
-      uses: golangci/golangci-lint-action@v3
+      uses: golangci/golangci-lint-action@v8
       with:
         version: latest
     
@@ -60,6 +64,7 @@ jobs:
 
   build-and-push:
     needs: [test, security]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -99,7 +104,7 @@ jobs:
         cache-to: type=gha,mode=max
 
   helm-test:
-    needs: [build-and-push]
+    needs: [test]
     runs-on: ubuntu-latest
     if: github.event_name == 'pull_request'
     
@@ -122,11 +127,14 @@ jobs:
     
     - name: Test Kubernetes manifests
       run: |
-        kubectl apply --dry-run=client -f k8s-deployment.yaml
+        kubectl apply --dry-run=client -f test-scenarios/healthy-workloads.yaml
+        kubectl apply --dry-run=client -f test-scenarios/problematic-pods.yaml
 
   release:
     needs: [test, security, build-and-push]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     if: github.event_name == 'release'
     
     steps:
@@ -136,9 +144,9 @@ jobs:
         fetch-depth: 0
     
     - name: Set up Go
-      uses: actions/setup-go@v4
+      uses: actions/setup-go@v5
       with:
-        go-version: '1.21'
+        go-version-file: go.mod
     
     - name: Run GoReleaser
       uses: goreleaser/goreleaser-action@v5
@@ -152,6 +160,9 @@ jobs:
   mcpservers-submission:
     needs: [release]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
     if: github.event_name == 'release'
     
     steps:

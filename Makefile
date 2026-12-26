@@ -15,7 +15,7 @@ build:
 # Build the HTTP server (for web hosting)
 build-http:
 	@echo "Building K8s MCP Server for HTTP hosting..."
-	HTTP_MODE=false go build -o bin/k8s-diagnostics-mcp-server-http .
+	go build -o bin/k8s-diagnostics-mcp-server-http .
 
 # Create Kind cluster
 cluster-up:
@@ -31,6 +31,12 @@ deploy-test-pods:
 	@echo "Waiting for pods to be scheduled..."
 	sleep 30
 	kubectl get pods --all-namespaces
+
+# Run offline unit tests
+.PHONY: unit-test
+unit-test:
+	go test -race ./...
+	go vet ./...
 
 # Test all MCP server functions
 test: build

@@ -25,17 +25,38 @@ A Model Context Protocol (MCP) server specifically designed for **intelligent Ku
 ## 🛠 Installation
 
 ### Prerequisites
-- Go 1.21+
+- Go 1.24+
 - Access to a Kubernetes cluster
 - kubectl configured or running inside a K8s cluster
 
 ### Build from Source
 ```bash
-git clone <this-repo>
-cd k8s-diagnostics-mcp
-go mod tidy
-go build -o k8s-diagnostics-mcp
+git clone https://github.com/himanshusharma89/k8s-diagnostics-mcp-server.git
+cd k8s-diagnostics-mcp-server
+go mod download
+make build
 ```
+
+## 🎞 Incident Recording and Replay
+
+The MCP server can save a snapshot of a namespace and replay its diagnostics offline:
+
+| Tool | Purpose |
+| --- | --- |
+| `record_incident` | Save pod states and related events for a namespace (default: `default`; use `all` for the whole cluster) |
+| `list_incidents` | List saved incidents, newest first |
+| `replay_incident` | Rerun diagnostics on a saved incident and check whether the results match the recording |
+| `compare_incidents` | Compare two incidents using `before_id` and `after_id` |
+
+Snapshots are stored in `~/.k8s-diagnostics/incidents`; set `K8S_INCIDENT_DIR` to use another directory. Recording is opt-in and saves only the fields needed for diagnostics. Environment variables, annotations, volumes, commands, and logs are omitted, and common credential patterns and email addresses are redacted. Review snapshots before sharing them, because pod names and event messages can still contain sensitive information.
+
+Replay a saved file without connecting to Kubernetes:
+
+```bash
+./bin/k8s-diagnostics-mcp-server replay ~/.k8s-diagnostics/incidents/<incident-id>.json
+```
+
+The command exits with a nonzero status if the replayed diagnostics differ from the recorded results.
 
 ### Configuration
 The server automatically detects your Kubernetes configuration:
@@ -96,7 +117,7 @@ Get and analyze pod logs for common error patterns.
 
 ## 📚 Resources
 
-### `k8s://troubleshooting/common-issues`
+### `k8s://diagnostics/guide`
 Provides a comprehensive troubleshooting guide for common Kubernetes issues including:
 - CrashLoopBackOff debugging
 - ImagePullBackOff resolution
@@ -141,14 +162,23 @@ We welcome contributions! This project aligns with our commitment to the CNCF ec
 ### Development
 ```bash
 # Run locally
-go run main.go
+go run .
 
 # Run tests
-go test ./...
+go test -race ./...
 
 # Build for production
-go build -ldflags="-s -w" -o k8s-diagnostics-mcp
+go build -ldflags="-s -w" -o bin/k8s-diagnostics-mcp-server .
 ```
+
+| File | Responsibility |
+| --- | --- |
+| `main.go` | Kubernetes client setup and shared types |
+| `diagnostics.go` | Pod, cluster, log, and workload diagnostics |
+| `pod_search.go` | Finding pods and reporting resource configuration |
+| `mcp_server.go` | MCP tools and resources |
+| `http_server.go` | HTTP server and application entry point |
+| `incidents.go` | Incident recording, redaction, replay, and comparison |
 
 ## 📞 Support
 
@@ -158,7 +188,7 @@ go build -ldflags="-s -w" -o k8s-diagnostics-mcp
 
 ## 🏷 License
 
-[TODO]
+[MIT](LICENSE)
 
 ---
 

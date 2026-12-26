@@ -664,13 +664,22 @@ func (s *HTTPServer) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
-	fmt.Println(">>> Starting k8s-diagnostics-mcp-server-http main()")
+	if len(os.Args) > 1 {
+		if len(os.Args) == 3 && os.Args[1] == "replay" {
+			if err := runOfflineReplay(os.Args[2]); err != nil {
+				log.Fatal(err)
+			}
+			return
+		}
+		log.Fatal("usage: k8s-diagnostics-mcp-server [replay <incident-file>]")
+	}
+	log.Println("Starting k8s-diagnostics-mcp-server")
 	// Check if we should run as HTTP server or MCP server
 	if os.Getenv("HTTP_MODE") == "true" {
-		fmt.Println(">>> Starting http mode")
+		log.Println("Starting HTTP mode")
 		runHTTPServer()
 	} else {
-		fmt.Println(">>> Starting mcp mode")
+		log.Println("Starting MCP mode")
 		runMCPServer()
 	}
 }
@@ -700,5 +709,12 @@ func runHTTPServer() {
 	}
 
 	log.Printf("Starting HTTP server on port %s (Demo Mode: %v)", port, server.demoMode)
-	log.Fatal(http.ListenAndServe(":"+port, nil))
+	httpServer := &http.Server{
+		Addr:              ":" + port,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	log.Fatal(httpServer.ListenAndServe())
 }
