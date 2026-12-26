@@ -1,0 +1,21 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build diagnostics server",
+      "type": "shell",
+      "command": "make",
+      "args": ["build"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$go"]
+    },
+    {
+      "label": "Run unit tests",
+      "type": "shell",
+      "command": "make",
+      "args": ["unit-test"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": ["$go"]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+/bin/
+/k8s-diagnostics-mcp
+/dist/
+*.log
+.env
+.DS_Store

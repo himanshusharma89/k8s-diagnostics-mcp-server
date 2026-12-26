@@ -1,0 +1,7 @@
+.git
+.github
+bin/
+k8s-diagnostics-mcp
+dist/
+*.log
+.env
